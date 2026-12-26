@@ -1,12 +1,11 @@
 from fastapi import FastAPI, Request, HTTPException
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
-from routers import transactions, users
+from routers import auth, transactions, users
 from database import Base, engine
-
+from fastapi.middleware.cors import CORSMiddleware
 
 Base.metadata.create_all(bind=engine)
-
 
 app = FastAPI(
     title="Personal Finance Tracker API",
@@ -25,6 +24,13 @@ A backend API for managing income and expense transactions, with summaries and f
     servers=[
         {"url": "http://localhost:8000", "description": "Local Development Server"}
     ]
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:3000"],
+    allow_methods=["*"],
+    allow_headers=["*"],
 )
 
 
@@ -53,5 +59,6 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
     )
 
 
+app.include_router(auth.router)
 app.include_router(transactions.router)
 app.include_router(users.router)

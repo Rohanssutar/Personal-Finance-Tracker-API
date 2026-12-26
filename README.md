@@ -2,7 +2,7 @@
 
 # Personal Finance Tracker API
 
-A FastAPI backend for a finance tracking system, built with SQLite and SQLAlchemy. This backend includes user management, transaction management, financial summaries, and role-based access control.
+A FastAPI backend for a finance tracking system, built with PostgreSQL and SQLAlchemy. This backend includes user management, transaction management, financial summaries, and role-based access control.
 
 ---
 

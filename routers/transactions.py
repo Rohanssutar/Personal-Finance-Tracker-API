@@ -4,6 +4,7 @@ from sqlalchemy import func
 from typing import List, Optional
 from database import get_db
 from database_models import Transaction
+
 from schemas.transaction_schema import (
     TransactionCreate,
     TransactionResponse,
@@ -13,6 +14,7 @@ from schemas.transaction_schema import (
     CategoryWiseExpenses,
     MonthlyExpenses,
 )
+
 from datetime import date
 from dependencies import required_roles
 from database_models import User
@@ -30,10 +32,12 @@ def get_all_transactions(
     category: Optional[CategoryType] = Query(None, description= "Select Category"), 
     date: Optional[date] = Query(None, description= "Filter by transaction date (YYYY-MM-DD)", ), 
     db: Session = Depends(get_db),
-    user: User = Depends(required_roles(["viewer", "analyst", "admin"]))
+    user: User = Depends(required_roles("viewer", "analyst", "admin"))
 ): 
     
-    query = db.query(Transaction)
+    query = db.query(Transaction).filter(
+        Transaction.user_id == user.id
+    )
     
     # Filter transactions by price range, type, category and date
     if min_amount is not None and max_amount is not None and min_amount > max_amount:
@@ -65,10 +69,11 @@ def get_all_transactions(
 @router.get("/recent", response_model= List[TransactionResponse], summary= "Get Recent Transactions", description="Accessible by Viewers, Analysts, and Admins.")
 def recent_transaction(
     db: Session = Depends(get_db),
-    user: User = Depends(required_roles(["viewer", "analyst", "admin"]))
+    user: User = Depends(required_roles("viewer", "analyst", "admin"))
 ):
     transactions = (
         db.query(Transaction)
+        .filter(Transaction.user_id == user.id)
         .order_by(Transaction.date.desc())
         .limit(5) 
         .all()
@@ -80,15 +85,17 @@ def recent_transaction(
 @router.get("/summary", response_model= TransactionSummary, summary= "Get Financial Summary", description="Accessible by Viewers, Analysts, and Admins.")
 def summary(
     db: Session = Depends(get_db),
-    user: User = Depends(required_roles(["viewer", "analyst", "admin"]))
+    user: User = Depends(required_roles("viewer", "analyst", "admin"))
 ):
     total_income = (
         db.query(func.sum(Transaction.amount))
+        .filter(Transaction.user_id == user.id)
         .filter(Transaction.type == "income")
         .scalar() or 0
     )
     total_expenses = (
         db.query(func.sum(Transaction.amount))
+        .filter(Transaction.user_id == user.id)
         .filter(Transaction.type == "expense")
         .scalar() or 0
     )
@@ -106,7 +113,7 @@ def monthly_expense(
     start_date: date, 
     end_date: date, 
     db: Session = Depends(get_db),
-    user: User = Depends(required_roles(["viewer", "analyst", "admin"]))
+    user: User = Depends(required_roles("viewer", "analyst", "admin"))
 ):
     if start_date > end_date:
         raise HTTPException(
@@ -116,6 +123,7 @@ def monthly_expense(
     
     monthly_total_expense = (
         db.query(func.sum(Transaction.amount))
+        .filter(Transaction.user_id == user.id)
         .filter(Transaction.type == "expense")
         .filter(Transaction.date >= start_date)
         .filter(Transaction.date <= end_date)
@@ -133,13 +141,14 @@ def monthly_expense(
 @router.get("/category-wise-breakdown", response_model= list[CategoryWiseExpenses], summary= "Get Category-wise Expenses", description="Accessible by Analysts and Admins.")
 def category_wise_expenses(
     db: Session = Depends(get_db),
-    user: User = Depends(required_roles(["analyst", "admin"]))
+    user: User = Depends(required_roles("analyst", "admin"))
 ):
     result = (
         db.query(
             Transaction.category,
             func.sum(Transaction.amount).label("Total Expense")
         )
+        .filter(Transaction.user_id == user.id)
         .filter(Transaction.type == "expense")
         .group_by(Transaction.category)
         .all()
@@ -155,9 +164,17 @@ def category_wise_expenses(
 @router.get("/{transaction_id}", response_model=TransactionResponse, summary= "Get Transaction by ID", description="Accessible by Viewers, Analysts, and Admins.")
 def get_transaction_id(
     transaction_id: int, db: Session = Depends(get_db),
-    user: User = Depends(required_roles(["viewer", "analyst", "admin"]))
+    user: User = Depends(required_roles("viewer", "analyst", "admin"))
 ):
-    transaction = db.query(Transaction).filter(Transaction.id == transaction_id).first()
+    transaction = (
+        db.query(Transaction)
+        .filter(
+            Transaction.id == transaction_id, 
+            Transaction.user_id == user.id
+        )
+        .first()
+    )
+    
     if transaction is None:
         raise HTTPException(status_code=404, detail="Transaction not found")
     return transaction
@@ -168,9 +185,10 @@ def get_transaction_id(
 def add_transaction(
     transaction: TransactionCreate, 
     db: Session = Depends(get_db), 
-    user: User = Depends(required_roles(["admin"]))
+    user: User = Depends(required_roles("admin"))
 ):
     new_transaction = Transaction(
+        user_id=user.id,
         amount=transaction.amount,
         type=transaction.type.value,
         category=transaction.category.value,
@@ -188,11 +206,21 @@ def add_transaction(
 def update_transaction(
     transaction_id: int, updated_data: TransactionCreate, 
     db: Session = Depends(get_db),
-    user: User = Depends(required_roles(["admin"]))
+    user: User = Depends(required_roles("admin"))
 ):
-    transaction = db.query(Transaction).filter(Transaction.id == transaction_id).first()
+    transaction = (
+        db.query(Transaction)
+        .filter(
+            Transaction.id == transaction_id,
+            Transaction.user_id == user.id,
+        )
+        .first()
+    )
     if transaction is None:
-        raise HTTPException(status_code=404, detail="Transaction not found")
+        raise HTTPException(
+            status_code=404, 
+            detail="Transaction not found"
+        )
 
     transaction.amount = updated_data.amount
     transaction.type = updated_data.type.value
@@ -210,11 +238,21 @@ def update_transaction(
 def delete_transaction(
     transaction_id: int, 
     db: Session = Depends(get_db), 
-    user: User = Depends(required_roles(["admin"]))
+    user: User = Depends(required_roles("admin"))
 ):
-    transaction = db.query(Transaction).filter(Transaction.id == transaction_id).first()
+    transaction = (
+        db.query(Transaction)
+        .filter(
+            Transaction.id == transaction_id, 
+            Transaction.user_id == user.id,
+        )
+        .first()
+    )
     if transaction is None:
-        raise HTTPException(status_code=404, detail="Transaction not found")
+        raise HTTPException(
+            status_code=404, 
+            detail="Transaction not found",
+        )
     
     db.delete(transaction)
     db.commit()

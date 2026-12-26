@@ -1,0 +1,29 @@
+{
+  "transactions": [
+    {
+      "id": 1,
+      "amount": 1000.0,
+      "type": "income",
+      "category": "shopping",
+      "description": "chain lube",
+      "date": "2026-09-04"
+    }
+  ],
+  "users": [
+    {
+      "id": 1,
+      "username": "Rohan",
+      "role": "viewer"
+    },
+    {
+      "id": 2,
+      "username": "Vinod",
+      "role": "admin"
+    },
+    {
+      "id": 3,
+      "username": "john",
+      "role": "viewer"
+    }
+  ]
+}

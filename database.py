@@ -1,11 +1,13 @@
+import os
+from dotenv import load_dotenv 
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker, declarative_base
 
-# Using SQLite database
-db_url = "sqlite:///./transactions.db"
+load_dotenv()
 
-engine = create_engine(db_url, connect_args={"check_same_thread": False})
+DB_URL = os.getenv("DB_URL", "sqlite:///./transactions.db")
 
+engine = create_engine(DB_URL, pool_pre_ping=True)
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
 Base = declarative_base()
