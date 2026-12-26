@@ -1,6 +1,11 @@
 ![Python](https://img.shields.io/badge/Python-3.11+-blue)
+![FastAPI](https://img.shields.io/badge/FastAPI-0.135.0+-green)
+![SQLite](https://img.shields.io/badge/SQLite-database-lightblue)
+![SQLAlchemy](https://img.shields.io/badge/SQLAlchemy-ORM-red)
+![Pytest](https://img.shields.io/badge/Tests-pytest-orange)
 
 # Personal Finance Tracker API
+> Finance tracking REST API with user auth, transactions, and RBAC — built with FastAPI + SQLAlchemy.
 
 A FastAPI backend for a finance tracking system, built with PostgreSQL and SQLAlchemy. This backend includes user management, transaction management, financial summaries, and role-based access control.
 
@@ -155,3 +160,5 @@ or
 python -m pytest -v
 ```
 
+## Contributing
+Open an issue or submit a pull request with a clear description. All contributions welcome!
